@@ -1,7 +1,5 @@
 package com.example.demo.service;
 
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,17 +19,43 @@ public class BankService {
 	}
 
 	public Account getAccountsbyId(int id) {
-		// TODO Auto-generated method stub
-				
-		return repository.findById(id).orElse(new Account());
-		
+		return repository.findById(id).orElse(null);
 	}
 
 	public void createAccount(Account acc) {
-		// TODO Auto-generated method stub
-		
 		repository.save(acc);
-		
+	}
+	
+	public boolean deposit(int id, int amount) {
+		Account account = repository.findById(id).orElse(null);
+		if (account == null) {
+			return false;
+		}
+		account.setBalance(account.getBalance() + amount);
+		repository.save(account);
+		return true;
+	}
+	
+	public boolean withdraw(int id, int amount) {
+		Account account = repository.findById(id).orElse(null);
+		if (account == null) {
+			return false;
+		}
+		if (account.getBalance() < amount) {
+			return false;
+		}
+		account.setBalance(account.getBalance() - amount);
+		repository.save(account);
+		return true;
+	}
+	
+	public boolean deleteAccount(int id) {
+		Account account = repository.findById(id).orElse(null);
+		if (account == null) {
+			return false;
+		}
+		repository.delete(account);
+		return true;
 	}
 
 }

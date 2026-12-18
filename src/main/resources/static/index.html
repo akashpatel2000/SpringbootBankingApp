@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spring Banking App</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 850px; margin: 2rem auto; padding: 0 1rem; background: #f8f9fa; color: #212529; }
+        h1, h2 { color: #1a1a1a; }
+        .card { background: white; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 1.5rem; }
+        input, button { padding: 0.6rem; margin: 0.3rem 0.5rem 0.3rem 0; border-radius: 4px; border: 1px solid #ced4da; font-size: 0.95rem; }
+        button { background: #0d6efd; color: white; cursor: pointer; border: none; transition: background 0.2s; }
+        button:hover { background: #0b5ed7; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { padding: 0.8rem; text-align: left; border-bottom: 1px solid #dee2e6; }
+        th { background: #e9ecef; font-weight: 600; }
+        .msg { margin-top: 0.5rem; font-weight: 500; }
+        .success { color: #198754; }
+        .error { color: #dc3545; }
+        .btn-sm { padding: 0.3rem 0.6rem; font-size: 0.85rem; margin-right: 0.2rem; }
+        .btn-del { background: #dc3545; }
+        .btn-del:hover { background: #bb2d3b; }
+    </style>
+</head>
+<body>
+    <h1>Spring Banking Demo</h1>
+
+    <div class="card">
+        <h2>Create Account</h2>
+        <input type="number" id="accNum" placeholder="Account Number" required>
+        <input type="text" id="holderName" placeholder="Holder Name" required>
+        <input type="number" id="balance" placeholder="Initial Balance" required>
+        <button onclick="createAccount()">Create</button>
+        <div id="createMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+        <h2>All Accounts</h2>
+        <button onclick="loadAccounts()">Refresh List</button>
+        <table id="accountsTable">
+            <thead><tr><th>ID</th><th>Name</th><th>Balance</th><th>Actions</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <script>
+        const API = '/api';
+
+        async function createAccount() {
+            const num = document.getElementById('accNum').value.trim();
+            const name = document.getElementById('holderName').value.trim();
+            const bal = document.getElementById('balance').value.trim();
+            const msgDiv = document.getElementById('createMsg');
+            
+            if (!num || !name || !bal) { msgDiv.className='msg error'; msgDiv.textContent='Please fill all fields.'; return; }
+
+            try {
+                const res = await fetch(`${API}/accounts/createAccount`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ accountNumber: parseInt(num), accountHolderName: name, balance: parseInt(bal) })
+                });
+                const text = await res.text();
+                msgDiv.className = res.ok ? 'msg success' : 'msg error';
+                msgDiv.textContent = text;
+                if (res.ok) {
+                    document.getElementById('accNum').value = '';
+                    document.getElementById('holderName').value = '';
+                    document.getElementById('balance').value = '';
+                    loadAccounts();
+                }
+            } catch (e) { msgDiv.className='msg error'; msgDiv.textContent='Network error.'; }
+        }
+
+        async function loadAccounts() {
+            const tbody = document.querySelector('#accountsTable tbody');
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">Loading...</td></tr>';
+            try {
+                const res = await fetch(`${API}/accounts`);
+                if (!res.ok) throw new Error('Failed to load');
+                const accounts = await res.json();
+                tbody.innerHTML = '';
+                if (accounts.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">No accounts found.</td></tr>';
+                    return;
+                }
+                accounts.forEach(acc => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${acc.accountNumber}</td>
+                        <td>${acc.accountHolderName}</td>
+                        <td>$${acc.balance.toLocaleString()}</td>
+                        <td>
+                            <button class="btn-sm" onclick="deposit(${acc.accountNumber})">Deposit</button>
+                            <button class="btn-sm" onclick="withdraw(${acc.accountNumber})">Withdraw</button>
+                            <button class="btn-sm btn-del" onclick="deleteAccount(${acc.accountNumber})">Delete</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#dc3545;">Error loading accounts.</td></tr>';
+            }
+        }
+
+        async function deposit(id) {
+            const amount = prompt('Enter deposit amount:');
+            if (!amount || isNaN(amount)) return;
+            try {
+                const res = await fetch(`${API}/accounts/deposit/${id}?amount=${amount}`, { method: 'PUT' });
+                alert(await res.text());
+                loadAccounts();
+            } catch (e) { alert('Error during deposit.'); }
+        }
+
+        async function withdraw(id) {
+            const amount = prompt('Enter withdrawal amount:');
+            if (!amount || isNaN(amount)) return;
+            try {
+                const res = await fetch(`${API}/accounts/withdraw/${id}?amount=${amount}`, { method: 'PUT' });
+                alert(await res.text());
+                loadAccounts();
+            } catch (e) { alert('Error during withdrawal.'); }
+        }
+
+        async function deleteAccount(id) {
+            if (!confirm('Are you sure you want to delete this account?')) return;
+            try {
+                const res = await fetch(`${API}/accounts/delete/${id}`, { method: 'PUT' });
+                alert(await res.text());
+                loadAccounts();
+            } catch (e) { alert('Error during deletion.'); }
+        }
+
+        loadAccounts();
+    </script>
+</body>
+</html>
